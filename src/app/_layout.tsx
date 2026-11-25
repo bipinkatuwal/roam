@@ -9,12 +9,26 @@ import { Stack } from "expo-router";
 import "../global.css";
 
 export default function RootLayout() {
-  useFonts({
+  const [loaded, error] = useFonts({
     Outfit_400Regular,
     Outfit_500Medium,
     Outfit_600SemiBold,
     Outfit_700Bold,
   });
 
-  return <Stack />;
+  console.log("Fonts loaded:", loaded);
+  console.log("Font error:", error);
+
+  if (!loaded && !error) {
+    return null;
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: "#FFFFFF" },
+      }}
+    />
+  );
 }
