@@ -3,3 +3,20 @@
 @import "tailwindcss/utilities.css";
 
 @import "nativewind/theme";
+
+@theme {
+  --font-sans: "Outfit";
+  --font-outfit: "Outfit";
+
+  --color-roam-primary-yellow: #ffc33f;
+  --color-roam-text-primary: #0b091a;
+  --color-roam-text-secondary: #687290;
+  --color-roam-text-tertiary: #9ba4b8;
+  --color-roam-surface-white: #ffffff;
+  --color-roam-surface-gray: #f5f7fc;
+  --color-roam-border-gray: #e5e7eb;
+  --color-roam-lavender: #cbbcff;
+  --color-roam-success: #0b9f6e;
+  --color-roam-error: #ef4444;
+  --color-roam-glass: rgba(255, 255, 255, 0.72);
+}

@@ -1,0 +1,15 @@
+export const colors = {
+  primaryYellow: "#FFC33F",
+  textPrimary: "#0B091A",
+  textSecondary: "#687290",
+  textTertiary: "#9BA4B8",
+  surfaceWhite: "#FFFFFF",
+  surfaceGray: "#F5F7FC",
+  borderGray: "#E5E7EB",
+  lavender: "#CBBFFF",
+  success: "#0B9F6E",
+  error: "#EF4444",
+  glass: "rgba(255, 255, 255, 0.72)",
+  googleBlue: "#4285F4",
+  onTint: "#FFFFFF",
+} as const;
