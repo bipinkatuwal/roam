@@ -3,7 +3,7 @@ import {
   isLiquidGlassAvailable,
 } from "expo-glass-effect";
 import { Image as RNImage } from "expo-image";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import {
@@ -24,8 +24,10 @@ import { SheetCurve } from "@/components/onboarding/sheet-curve";
 import { slides } from "@/components/onboarding/slides";
 import { Button, Text } from "@/components/ui";
 import { motion } from "@/theme";
+import { useAuth } from "@clerk/expo";
 
 export default function Onboarding() {
+  const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
@@ -45,6 +47,9 @@ export default function Onboarding() {
         ),
       ),
     );
+
+  if (!isLoaded) return null;
+  if (isSignedIn) return <Redirect href="/account" />;
 
   return (
     <View

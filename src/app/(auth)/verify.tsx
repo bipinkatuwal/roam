@@ -1,49 +1,122 @@
 import { AuthHeader } from "@/components/auth/auth-header";
-import { AuthSuccess } from "@/components/auth/auth-success";
+import { getClerkErrorMessage } from "@/components/auth/clerk-error-message";
 import { Button, Text } from "@/components/ui";
+import { useSignIn, useSignUp } from "@clerk/expo";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 export default function VerifyScreen() {
   const router = useRouter();
+  const { signIn, fetchStatus: signInFetchStatus } = useSignIn();
+  const { signUp, fetchStatus: signUpFetchStatus } = useSignUp();
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
-  const { email } = useLocalSearchParams<{ email?: string }>();
+  const { email, flow } = useLocalSearchParams<{
+    email?: string;
+    flow?: string;
+  }>();
+  const signInFlow = flow === "sign-in";
+  const isFetching =
+    signInFetchStatus === "fetching" || signUpFetchStatus === "fetching";
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [resent, setResent] = useState(false);
-  const [success, setSuccess] = useState(false);
   const updateCode = (value: string) => {
     const code = value.replace(/\D/g, "").slice(0, 6);
     setDigits(Array.from({ length: 6 }, (_, index) => code[index] || ""));
     setError("");
+    setResent(false);
   };
 
-  const verify = () => {
+  const verify = async () => {
     if (digits.some((digit) => digit === "")) {
       setError("Enter the full 6-digit code");
       return;
     }
-    setSuccess(true);
+    setError("");
+
+    try {
+      if (signInFlow) {
+        const { error: clerkError } = await signIn.emailCode.verifyCode({
+          code: digits.join(""),
+        });
+
+        if (clerkError) {
+          setError(
+            getClerkErrorMessage(
+              clerkError,
+              "That verification code is invalid.",
+            ),
+          );
+          return;
+        }
+
+        if (signIn.status !== "complete") {
+          setError(
+            "Sign in could not be completed. Request a new code and try again.",
+          );
+          return;
+        }
+
+        await signIn.finalize();
+      } else {
+        const { error: clerkError } =
+          await signUp.verifications.verifyEmailCode({
+            code: digits.join(""),
+          });
+
+        if (clerkError) {
+          setError(
+            getClerkErrorMessage(
+              clerkError,
+              "That verification code is invalid.",
+            ),
+          );
+          return;
+        }
+
+        if (signUp.status !== "complete") {
+          setError(
+            "Account verification could not be completed. Check your details and try again.",
+          );
+          return;
+        }
+
+        await signUp.finalize();
+      }
+
+      router.replace("/account");
+    } catch (verificationError) {
+      setError(
+        getClerkErrorMessage(
+          verificationError,
+          "Unable to verify this code. Please try again.",
+        ),
+      );
+    }
   };
 
-  if (success) {
-    return (
-      <View
-        className="flex-1 bg-white"
-        style={{ paddingHorizontal: 24, paddingBottom: 24 }}
-      >
-        <AuthHeader />
-        <View className="flex-1 justify-center px-6 pb-16">
-          <AuthSuccess
-            title="Email verified"
-            message="Your account is ready to use."
-            onBack={() => router.replace("/")}
-          />
-        </View>
-      </View>
-    );
-  }
+  const resendCode = async () => {
+    setError("");
+    setResent(false);
+
+    try {
+      const { error: resendError } = signInFlow
+        ? await signIn.emailCode.sendCode()
+        : await signUp.verifications.sendEmailCode();
+
+      if (resendError) {
+        setError(
+          getClerkErrorMessage(resendError, "Unable to resend the code."),
+        );
+        return;
+      }
+
+      setResent(true);
+    } catch (resendError) {
+      setError(getClerkErrorMessage(resendError, "Unable to resend the code."));
+    }
+  };
 
   return (
     <ScrollView
@@ -62,7 +135,7 @@ export default function VerifyScreen() {
           variant="hero"
           style={{ fontSize: 48, lineHeight: 50, letterSpacing: -1.5 }}
         >
-          Verify{"\n"}your email
+          {signInFlow ? "Check" : "Verify"}{"\n"}your email
         </Text>
         <Text tone="muted" variant="lead" className="mt-3">
           Enter the 6-digit code sent to{" "}
@@ -121,8 +194,9 @@ export default function VerifyScreen() {
 
       <View className="mt-8">
         <Button
-          title="Verify email"
+          title={signInFlow ? "Sign in" : "Verify email"}
           trailingIcon="arrowRight"
+          loading={isFetching}
           onPress={verify}
         />
       </View>
@@ -131,7 +205,11 @@ export default function VerifyScreen() {
         <Text tone="muted" variant="buttonSecondary">
           Didn&apos;t receive it?{" "}
         </Text>
-        <Pressable accessibilityRole="button" onPress={() => setResent(true)}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isFetching}
+          onPress={resendCode}
+        >
           <Text
             variant="buttonSecondary"
             style={{ textDecorationLine: "underline" }}

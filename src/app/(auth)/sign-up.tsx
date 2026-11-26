@@ -1,15 +1,18 @@
 import { AuthField } from "@/components/auth/auth-field";
 import { AuthHeader } from "@/components/auth/auth-header";
-import { AuthSuccess } from "@/components/auth/auth-success";
+import { getClerkErrorMessage } from "@/components/auth/clerk-error-message";
 import { GoogleMark } from "@/components/onboarding/google-mark";
 import { Button, Text } from "@/components/ui";
+import { useAuth, useSignUp, useSSO } from "@clerk/expo";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 export default function SignUpScreen() {
   const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
+  const { signUp, fetchStatus } = useSignUp();
+  const { startSSOFlow } = useSSO();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,41 +21,94 @@ export default function SignUpScreen() {
     email?: string;
     password?: string;
   }>({});
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-  const submit = () => {
+  const submit = async () => {
     const nextErrors: typeof errors = {};
     if (!name.trim()) nextErrors.name = "Enter your full name";
     if (!email.includes("@") || !email.includes("."))
       nextErrors.email = "Enter a valid email";
-    if (password.length < 8) nextErrors.password = "Use at least 8 characters";
+    if (password.length < 15)
+      nextErrors.password = "Use at least 15 characters";
     setErrors(nextErrors);
+    setError("");
 
     if (Object.keys(nextErrors).length === 0) {
+      const nameParts = name.trim().split(/\s+/);
+      const firstName = nameParts[0];
+      const lastName = nameParts.slice(1).join(" ");
+      const normalizedEmail = email.trim();
+
+      try {
+        const { error: clerkError } = await signUp.create({
+          emailAddress: normalizedEmail,
+          password,
+          firstName,
+          ...(lastName ? { lastName } : {}),
+        });
+
+        if (clerkError) {
+          setError(
+            getClerkErrorMessage(clerkError, "Unable to create your account."),
+          );
+          return;
+        }
+
+        const { error: verificationError } =
+          await signUp.verifications.sendEmailCode();
+
+        if (verificationError) {
+          setError(
+            getClerkErrorMessage(
+              verificationError,
+              "Unable to send a verification code.",
+            ),
+          );
+          return;
+        }
+
       router.push({
         pathname: "/verify",
-        params: { email },
+          params: { email: normalizedEmail, flow: "sign-up" },
       });
+      } catch (requestError) {
+        setError(
+          getClerkErrorMessage(
+            requestError,
+            "Unable to create your account.",
+          ),
+        );
+      }
     }
   };
 
-  if (success) {
-    return (
-      <View
-        className="flex-1 bg-white"
-        style={{ paddingHorizontal: 24, paddingBottom: 24 }}
-      >
-        <AuthHeader />
-        <View className="flex-1 justify-center px-6 pb-16">
-          <AuthSuccess
-            title="Account created"
-            message="Your Roam account is ready."
-            onBack={() => router.replace("/")}
-          />
-        </View>
-      </View>
-    );
-  }
+  const signInWithGoogle = async () => {
+    setError("");
+    setGoogleLoading(true);
+
+    try {
+      const { createdSessionId, setActive } = await startSSOFlow({
+        strategy: "oauth_google",
+      });
+
+      if (!createdSessionId) return;
+      if (!setActive) {
+        setError("Google sign-in could not create an active session.");
+        return;
+      }
+
+      await setActive({ session: createdSessionId });
+      router.replace("/account");
+    } catch (ssoError) {
+      setError(getClerkErrorMessage(ssoError, "Google sign-in failed."));
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  if (!isLoaded) return null;
+  if (isSignedIn) return null;
 
   return (
     <ScrollView
@@ -94,6 +150,7 @@ export default function SignUpScreen() {
           onChangeText={(value) => {
             setName(value);
             setErrors((current) => ({ ...current, name: undefined }));
+            setError("");
           }}
           autoCapitalize="words"
           autoComplete="name"
@@ -107,6 +164,7 @@ export default function SignUpScreen() {
           onChangeText={(value) => {
             setEmail(value);
             setErrors((current) => ({ ...current, email: undefined }));
+            setError("");
           }}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -116,11 +174,12 @@ export default function SignUpScreen() {
         <AuthField
           label="Password"
           icon="lock"
-          placeholder="At least 8 characters"
+          placeholder="At least 15 characters"
           value={password}
           onChangeText={(value) => {
             setPassword(value);
             setErrors((current) => ({ ...current, password: undefined }));
+            setError("");
           }}
           password
           autoCapitalize="none"
@@ -129,10 +188,21 @@ export default function SignUpScreen() {
         />
       </View>
 
+      {error ? (
+        <Text
+          variant="buttonSecondary"
+          className="mt-3"
+          style={{ color: "#EF4444" }}
+        >
+          {error}
+        </Text>
+      ) : null}
+
       <View className="mt-7 gap-3">
         <Button
           title="Create account"
           trailingIcon="arrowRight"
+          loading={fetchStatus === "fetching"}
           onPress={submit}
         />
 
@@ -148,23 +218,9 @@ export default function SignUpScreen() {
           title="Continue with Google"
           variant="secondary"
           icon={<GoogleMark />}
-          onPress={() => setSuccess(true)}
-        />
-        <Button
-          title="Continue with Apple"
-          variant="secondary"
-          icon={
-            <SymbolView
-              name={{
-                ios: "apple.logo",
-                android: "person",
-                web: "person",
-              }}
-              tintColor="#0B091A"
-              size={23}
-            />
-          }
-          onPress={() => setSuccess(true)}
+          loading={googleLoading}
+          disabled={fetchStatus === "fetching"}
+          onPress={signInWithGoogle}
         />
       </View>
 
@@ -184,6 +240,8 @@ export default function SignUpScreen() {
           </Text>
         </Pressable>
       </View>
+
+      <View nativeID="clerk-captcha" />
     </ScrollView>
   );
 }
