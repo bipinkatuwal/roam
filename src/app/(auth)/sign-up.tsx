@@ -99,7 +99,7 @@ export default function SignUpScreen() {
       }
 
       await setActive({ session: createdSessionId });
-      router.replace("/account");
+      router.replace("/home");
     } catch (ssoError) {
       setError(getClerkErrorMessage(ssoError, "Google sign-in failed."));
     } finally {

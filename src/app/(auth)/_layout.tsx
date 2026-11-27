@@ -5,7 +5,7 @@ export default function AuthLayout() {
   const { isLoaded, isSignedIn } = useAuth();
 
   if (!isLoaded) return null;
-  if (isSignedIn) return <Redirect href="/account" />;
+  if (isSignedIn) return <Redirect href="/home" />;
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }

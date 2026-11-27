@@ -85,7 +85,7 @@ export default function VerifyScreen() {
         await signUp.finalize();
       }
 
-      router.replace("/account");
+      router.replace("/home");
     } catch (verificationError) {
       setError(
         getClerkErrorMessage(

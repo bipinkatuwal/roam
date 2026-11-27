@@ -49,7 +49,7 @@ export default function Onboarding() {
     );
 
   if (!isLoaded) return null;
-  if (isSignedIn) return <Redirect href="/account" />;
+  if (isSignedIn) return <Redirect href="/home" />;
 
   return (
     <View

@@ -25,6 +25,7 @@ npx eas-cli@latest <cmd>    # EAS builds, submits, and updates (use instead of b
 - Reference onboarding primitives live under `src/components/brand/`, `src/components/onboarding/`, and `src/components/ui/`. The onboarding pager changes hero image and copy while the sheet/actions remain fixed. Authentication routes are `/sign-in`, `/sign-up`, and `/verify`; `/auth` redirects to `/sign-in`.
 - Clerk owns auth: sign-up verifies email codes, sign-in supports email codes and Google SSO, token-cache sessions persist across restarts, `/account` is protected, and users sign out through Clerk. Other social providers are not integrated.
 - Routes live in `src/app/`: every file is a screen and `_layout.tsx` files define navigators. API routes are `src/app/api/*+api.ts`. Keep components, hooks, and utils outside `src/app/`.
+- Signed-in navigation uses NativeTabs at `/home`, `/search`, `/trips`, and `/account` (Profile); `/` remains onboarding.
 - `ios/` and `android/` are generated. Never create or edit them by hand; configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, switch to a development build (`npx expo run:ios`).
 
@@ -34,6 +35,7 @@ Each tool has one job. Ask before moving a responsibility to a different tool.
 
 - **Auth:** Clerk is the source of truth. The app keeps its own custom auth screens. Set Clerk up through the Clerk CLI and use the Clerk MCP for current Expo patterns.
 - **Content:** Sanity (properties, hosts, policies, house rules). Studio is a standalone app in `studio/`. Schema deploys and content changes go through the Sanity MCP, and generated property copy uses Agent Actions.
+- Home and Search currently use a local sample stay fixture for the prototype only; Sanity remains the production source of property content.
 - **Exact constraints** (price, guests, type, amenities, pets, place): GROQ filters, with values always passed as params.
 - **Soft intent** (quiet, cozy, secluded): Dataset Embeddings via `text::semanticSimilarity()` inside `score()`.
 - **Policy knowledge:** a Sanity Context endpoint in Knowledge Base mode. Context endpoints are created in the Dashboard's Context app and read with an organization token (Context Viewer), per https://www.sanity.io/docs/ai/context-migration-guide. One endpoint serves one mode. The Context skill still describes `sanity.agentContext` Studio documents with a project token; that route is deprecated, so don't use it.
