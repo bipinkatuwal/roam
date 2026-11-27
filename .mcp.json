@@ -7,6 +7,10 @@
 		"clerk": {
 			"type": "http",
 			"url": "https://mcp.clerk.com/mcp"
+		},
+		"sanity": {
+			"type": "http",
+			"url": "https://mcp.sanity.io"
 		}
 	}
 }
