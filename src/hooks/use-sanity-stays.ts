@@ -2,13 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   fetchSanityStays,
+  type StayFilters,
+  type StayQueryInput,
   type Stay,
   type StayCategory,
+  type StaySortOrder,
 } from "@/data/sanity-stays";
 
-type StayQueryInput = {
+type UseSanityStaysInput = {
   category?: StayCategory;
   query?: string;
+  filters?: StayFilters;
+  softIntentTerms?: string[];
+  sortBy?: StaySortOrder;
   debounceMs?: number;
 };
 
@@ -22,11 +28,21 @@ type StayRequestState = {
 export function useSanityStays({
   category,
   query = "",
+  filters,
+  softIntentTerms,
+  sortBy,
   debounceMs = 0,
-}: StayQueryInput) {
+}: UseSanityStaysInput) {
   const [retryCount, setRetryCount] = useState(0);
   const normalizedQuery = query.trim();
-  const key = `${category ?? ""}|${normalizedQuery}|${__DEV__}`;
+  const requestKey = JSON.stringify({
+    category,
+    query: normalizedQuery,
+    filters,
+    softIntentTerms,
+    sortBy,
+  });
+  const key = `${requestKey}|${__DEV__}`;
   const [state, setState] = useState<StayRequestState>({
     key: "",
     retryCount: -1,
@@ -35,7 +51,14 @@ export function useSanityStays({
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetchSanityStays({ category, query: normalizedQuery }, controller.signal)
+      const requestInput: StayQueryInput = {
+        category,
+        query: normalizedQuery,
+        filters,
+        softIntentTerms,
+        sortBy,
+      };
+      fetchSanityStays(requestInput, controller.signal)
         .then((data) => setState({ key, retryCount, data }))
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
@@ -55,7 +78,16 @@ export function useSanityStays({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [category, debounceMs, key, normalizedQuery, retryCount]);
+  }, [
+    category,
+    debounceMs,
+    filters,
+    key,
+    normalizedQuery,
+    retryCount,
+    softIntentTerms,
+    sortBy,
+  ]);
 
   const retry = useCallback(() => {
     setRetryCount((count) => count + 1);

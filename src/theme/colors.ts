@@ -7,6 +7,8 @@ export const colors = {
   surfaceGray: "#F5F7FC",
   borderGray: "#E5E7EB",
   lavender: "#CBBFFF",
+  searchActive: "#AE9DED",
+  searchNeutral: "#EAECF0",
   imageScrim: "rgba(11, 9, 26, 0.52)",
   success: "#0B9F6E",
   error: "#EF4444",
