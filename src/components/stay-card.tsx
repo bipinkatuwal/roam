@@ -5,8 +5,8 @@ import { SymbolView } from "expo-symbols";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { ThemedText } from "@/components/themed-text";
+import type { Stay } from "@/data/sanity-stays";
 import { colors, motion, radius, shadows, spacing } from "@/theme";
-import type { Stay } from "@/data/stays";
 
 export function StayCard({
   stay,
@@ -29,12 +29,12 @@ export function StayCard({
         boxShadow: shadows.card,
       }}
     >
-      {!imageFailed ? (
+      {stay.imageUrl && !imageFailed ? (
         <Image
           source={{ uri: stay.imageUrl }}
           contentFit="cover"
           transition={motion.base}
-          accessibilityLabel={`${stay.title}, ${stay.location}`}
+          accessibilityLabel={stay.imageAlt || `${stay.title}, ${stay.location}`}
           onError={() => setImageFailed(true)}
           style={{ position: "absolute", inset: 0 }}
         />
@@ -63,33 +63,35 @@ export function StayCard({
           backgroundColor: "rgba(11, 9, 26, 0.12)",
         }}
       />
-      <View
-        style={{
-          position: "absolute",
-          top: spacing.md,
-          right: spacing.md,
-          minHeight: 40,
-          paddingHorizontal: spacing.md,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.xs,
-          borderRadius: radius.full,
-          backgroundColor: colors.surfaceWhite,
-        }}
-      >
-        <SymbolView
-          name={{ ios: "star.fill", android: "star", web: "star" }}
-          tintColor={colors.textPrimary}
-          size={18}
-        />
-        <ThemedText
-          variant="button"
-          style={{ fontVariant: ["tabular-nums"] }}
-          selectable
+      {stay.rating !== undefined ? (
+        <View
+          style={{
+            position: "absolute",
+            top: spacing.md,
+            right: spacing.md,
+            minHeight: 40,
+            paddingHorizontal: spacing.md,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.xs,
+            borderRadius: radius.full,
+            backgroundColor: colors.surfaceWhite,
+          }}
         >
-          {stay.rating.toFixed(1)}
-        </ThemedText>
-      </View>
+          <SymbolView
+            name={{ ios: "star.fill", android: "star", web: "star" }}
+            tintColor={colors.textPrimary}
+            size={18}
+          />
+          <ThemedText
+            variant="button"
+            style={{ fontVariant: ["tabular-nums"] }}
+            selectable
+          >
+            {stay.rating.toFixed(1)}
+          </ThemedText>
+        </View>
+      ) : null}
 
       <View
         style={{

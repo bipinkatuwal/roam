@@ -34,10 +34,11 @@ npx eas-cli@latest <cmd>    # EAS builds, submits, and updates (use instead of b
 Each tool has one job. Ask before moving a responsibility to a different tool.
 
 - **Auth:** Clerk is the source of truth. The app keeps its own custom auth screens. Set Clerk up through the Clerk CLI and use the Clerk MCP for current Expo patterns.
-- **Content:** Sanity (properties, hosts, policies, house rules). Studio is a standalone app in `studio/`. Schema deploys and content changes go through the Sanity MCP, and generated property copy uses Agent Actions.
-- Home and Search currently use a local sample stay fixture for the prototype only; Sanity remains the production source of property content.
+- **Content:** Sanity (properties, hosts, policies, house rules). The standalone Studio and schema source live in `roam/`; deploy schema changes there with the Sanity CLI, and use Sanity MCP for content operations and deployed-schema verification. Generated property copy uses Agent Actions.
+- Home and Search read public Sanity content. Sample stays are labeled as fictional in development and excluded from production results.
 - **Exact constraints** (price, guests, type, amenities, pets, place): GROQ filters, with values always passed as params.
-- **Soft intent** (quiet, cozy, secluded): Dataset Embeddings via `text::semanticSimilarity()` inside `score()`.
+- **Soft intent** (quiet, cozy, secluded): Dataset Embeddings via `text::semanticSimilarity()` inside `score()`, restricted to each stay's title and discovery description.
+- Stays keep their embedding description locally; shared hosts and policies are referenced documents. `availabilitySource: "unknown"` is not verified availability; sample date ranges and sample records are synthetic and non-authoritative.
 - **Policy knowledge:** a Sanity Context endpoint in Knowledge Base mode. Context endpoints are created in the Dashboard's Context app and read with an organization token (Context Viewer), per https://www.sanity.io/docs/ai/context-migration-guide. One endpoint serves one mode. The Context skill still describes `sanity.agentContext` Studio documents with a project token; that route is deprecated, so don't use it.
 - **Typed decisions** (which stay topics and policies answer a question): Jev, called from API routes through the AI SDK's `experimental_evaluate` with the `@ai-sdk/typesafe-ai` provider and `TYPESAFE_AI_API_KEY`. No Vercel AI Gateway. Keep `ai` and `@ai-sdk/typesafe-ai` pinned to exact versions, since the API is experimental.
 - **Answer text:** none generated. Answers show the stay's own fields and policy text word for word, with their source. No LLM runs in the app.
@@ -54,6 +55,7 @@ Each tool has one job. Ask before moving a responsibility to a different tool.
 - API routes verify the Clerk session before doing any work.
 - PostHog failures never block the app. Never send what guests type, tokens, or personal data in events.
 - Let Sanity generate document IDs. Model relationships as references.
+- Sample catalog content is identified by `isSampleData` and stable `seedKey` values. Before seeding, query matching keys, create only missing records, update only seed-owned records, and never delete content.
 - Ask before adding a dependency or service, changing the Sanity schema once content exists, or deleting data. Prefer Expo modules over third-party libraries.
 - Whenever you need input from the user, ask through your tool's built-in question panel so they pick from options instead of typing. Give two to four clear options with the recommended one first. Fall back to plain text only if no such panel exists.
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -6,12 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { StayCard } from "@/components/stay-card";
+import { StayDataStatus } from "@/components/stay-data-status";
 import {
   StaySearchBar,
   type StaySearchInputRef,
 } from "@/components/stay-search-bar";
 import { ThemedText } from "@/components/themed-text";
-import { searchStays } from "@/data/stays";
+import { useSanityStays } from "@/hooks/use-sanity-stays";
 import { colors, spacing } from "@/theme";
 
 export default function SearchScreen() {
@@ -27,7 +28,13 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
   const insets = useSafeAreaInsets();
   const searchInput = useRef<StaySearchInputRef | null>(null);
   const [query, setQuery] = useState(initialQuery);
-  const results = useMemo(() => searchStays(query), [query]);
+  const {
+    stays: results,
+    isLoading,
+    error,
+    retry,
+  } = useSanityStays({ query, debounceMs: 250 });
+  const resolvedResults = results ?? [];
 
   const clearSearch = () => {
     setQuery("");
@@ -67,6 +74,21 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
         placeholder="Try a quiet cabin with a hot tub"
       />
 
+      {__DEV__ ? (
+        <View
+          style={{
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            borderRadius: 16,
+            backgroundColor: colors.surfaceGray,
+          }}
+        >
+          <ThemedText variant="caption" tone="secondary" selectable>
+            Demo listings · fictional sample stays
+          </ThemedText>
+        </View>
+      ) : null}
+
       <View
         style={{
           flexDirection: "row",
@@ -76,7 +98,11 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
         }}
       >
         <ThemedText variant="title">
-          {query.trim() ? `${results.length} stays for you` : "Explore stays"}
+          {isLoading && !results
+            ? "Finding stays…"
+            : query.trim() && results
+              ? `${results.length} stays for you`
+              : "Explore stays"}
         </ThemedText>
         {query.trim() ? (
           <PressableScale
@@ -97,13 +123,35 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
         ) : null}
       </View>
 
-      {results.length ? (
+      {isLoading && !results ? (
+        <StayDataStatus
+          title="Finding stays"
+          message="Searching Roam's live listings."
+        />
+      ) : null}
+      {error && !results ? (
+        <StayDataStatus
+          title="Could not load stays"
+          message={error.message}
+          onRetry={retry}
+        />
+      ) : null}
+      {error && results ? (
+        <StayDataStatus
+          title="Could not refresh results"
+          message={error.message}
+          onRetry={retry}
+          compact
+        />
+      ) : null}
+      {!isLoading && !error && resolvedResults.length ? (
         <View style={{ gap: spacing.lg }}>
-          {results.map((stay) => (
+          {resolvedResults.map((stay) => (
             <StayCard key={stay.id} stay={stay} showPrice />
           ))}
         </View>
-      ) : (
+      ) : null}
+      {!isLoading && !error && results && resolvedResults.length === 0 ? (
         <View
           style={{
             alignItems: "center",
@@ -116,7 +164,7 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
         >
           <ThemedText variant="title">No stays found</ThemedText>
           <ThemedText variant="body" tone="secondary" style={{ textAlign: "center" }}>
-            Try a different description, or clear your search to explore every stay.
+            Try a different description or clear your search to explore every stay.
           </ThemedText>
           <PressableScale
             accessibilityLabel="Clear search and show all stays"
@@ -132,7 +180,7 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
             <ThemedText variant="button">Show all stays</ThemedText>
           </PressableScale>
         </View>
-      )}
+      ) : null}
     </ScrollView>
   );
 }

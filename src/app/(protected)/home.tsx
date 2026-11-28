@@ -10,12 +10,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Wordmark } from "@/components/brand/wordmark";
 import { PressableScale } from "@/components/pressable-scale";
 import { StayCard } from "@/components/stay-card";
+import { StayDataStatus } from "@/components/stay-data-status";
 import {
   StaySearchBar,
   type StaySearchInputRef,
 } from "@/components/stay-search-bar";
 import { ThemedText } from "@/components/themed-text";
-import { stays, type StayCategory } from "@/data/stays";
+import { type StayCategory } from "@/data/sanity-stays";
+import { useSanityStays } from "@/hooks/use-sanity-stays";
 import { colors, radius, spacing } from "@/theme";
 
 const exampleQuery = "quiet pet friendly cabin with hot tub";
@@ -50,10 +52,14 @@ export default function HomeScreen() {
   const [query, setQuery] = useState(exampleQuery);
   const [category, setCategory] = useState<HomeCategory>("All Stays");
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const visibleStays =
-    category === "All Stays"
-      ? stays
-      : stays.filter((stay) => stay.category === category);
+  const {
+    stays: visibleStays,
+    isLoading,
+    error,
+    retry,
+  } = useSanityStays({
+    category: category === "All Stays" ? undefined : category,
+  });
   const firstName = user?.firstName?.trim() || "Joanna";
   const avatarInitial = firstName.slice(0, 1).toUpperCase();
   const avatarUrl = user?.imageUrl;
@@ -172,6 +178,21 @@ export default function HomeScreen() {
         placeholder="Describe the stay you have in mind"
       />
 
+      {__DEV__ ? (
+        <View
+          style={{
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            borderRadius: radius.md,
+            backgroundColor: colors.surfaceGray,
+          }}
+        >
+          <ThemedText variant="caption" tone="secondary" selectable>
+            Demo listings · fictional sample stays
+          </ThemedText>
+        </View>
+      ) : null}
+
       <View
         style={{
           flexDirection: "row",
@@ -212,15 +233,48 @@ export default function HomeScreen() {
         })}
       </View>
 
-      <View style={{ gap: spacing.lg }}>
-        {visibleStays.map((stay) => (
-          <StayCard
-            key={stay.id}
-            stay={stay}
-            onPress={() => openSearch(stay.title)}
-          />
-        ))}
-      </View>
+      {isLoading && !visibleStays ? (
+        <StayDataStatus
+          title="Loading stays"
+          message="Finding listings from Roam."
+        />
+      ) : null}
+      {error && !visibleStays ? (
+        <StayDataStatus
+          title="Could not load stays"
+          message={error.message}
+          onRetry={retry}
+        />
+      ) : null}
+      {error && visibleStays ? (
+        <StayDataStatus
+          title="Could not refresh stays"
+          message={error.message}
+          onRetry={retry}
+          compact
+        />
+      ) : null}
+      {!isLoading && !error && visibleStays?.length === 0 ? (
+        <StayDataStatus
+          title="No stays available yet"
+          message={
+            __DEV__
+              ? "There are no sample listings in this category."
+              : "New stays are on the way. Check back soon."
+          }
+        />
+      ) : null}
+      {visibleStays?.length ? (
+        <View style={{ gap: spacing.lg }}>
+          {visibleStays.map((stay) => (
+            <StayCard
+              key={stay.id}
+              stay={stay}
+              onPress={() => openSearch(stay.title)}
+            />
+          ))}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
