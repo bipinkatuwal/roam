@@ -482,6 +482,12 @@ function SearchResults({ initialQuery }: { initialQuery: string }) {
             stay={item}
             isFavorite={favoriteIds.has(item.id)}
             onToggleFavorite={() => toggleFavorite(item.id)}
+            onPress={() =>
+              router.push({
+                pathname: "/stay/[id]",
+                params: { id: item.id },
+              })
+            }
           />
         )}
         ListHeaderComponent={listHeader}

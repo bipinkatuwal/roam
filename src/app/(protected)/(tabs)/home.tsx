@@ -270,7 +270,12 @@ export default function HomeScreen() {
             <StayCard
               key={stay.id}
               stay={stay}
-              onPress={() => openSearch(stay.title)}
+              onPress={() =>
+                router.push({
+                  pathname: "/stay/[id]",
+                  params: { id: stay.id },
+                })
+              }
             />
           ))}
         </View>

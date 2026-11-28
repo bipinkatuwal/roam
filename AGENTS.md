@@ -26,6 +26,7 @@ npx eas-cli@latest <cmd>    # EAS builds, submits, and updates (use instead of b
 - Clerk owns auth: sign-up verifies email codes, sign-in supports email codes and Google SSO, token-cache sessions persist across restarts, `/account` is protected, and users sign out through Clerk. Other social providers are not integrated.
 - Routes live in `src/app/`: every file is a screen and `_layout.tsx` files define navigators. API routes are `src/app/api/*+api.ts`. Keep components, hooks, and utils outside `src/app/`.
 - Signed-in navigation uses NativeTabs at `/home`, `/search`, `/trips`, and `/account` (Profile); `/` remains onboarding.
+- Protected stay details live at `/stay/[id]` above the tabs, use live Sanity references for hosts and policies, and display policy text verbatim with its source note. The detail CTA is informational and does not book.
 - `ios/` and `android/` are generated. Never create or edit them by hand; configure native behavior in `app.json` and config plugins.
 - For `@expo/ui` BottomSheet content, avoid a full-screen `Host` around the sheet; bridge React Native sheet content with `RNHostView` so scrolling and controls stay interactive.
 - Expo Go only includes its bundled native modules. After adding a library with native code, switch to a development build (`npx expo run:ios`).
@@ -37,7 +38,7 @@ Each tool has one job. Ask before moving a responsibility to a different tool.
 - **Auth:** Clerk is the source of truth. The app keeps its own custom auth screens. Set Clerk up through the Clerk CLI and use the Clerk MCP for current Expo patterns.
 - **Content:** Sanity (properties, hosts, policies, house rules). The standalone Studio and schema source live in `roam/`; deploy schema changes there with the Sanity CLI, and use Sanity MCP for content operations and deployed-schema verification. Generated property copy uses Agent Actions.
 - Home and Search read public Sanity content. Sample stays are labeled as fictional in development and excluded from production results.
-- Search results display typed ratings/review counts, amenities, and pet policies; favorites are in-memory for the current Search session, and rows do not navigate until a stay-details route is approved.
+- Search results display typed ratings/review counts, amenities, and pet policies; favorites are in-memory for the current Search session, and result rows open `/stay/[id]`.
 - **Exact constraints** (price, guests, type, amenities, pets, place): GROQ filters, with values always passed as params.
 - **Soft intent** (quiet, cozy, secluded): Dataset Embeddings via `text::semanticSimilarity()` inside `score()`, restricted to each stay's title and discovery description.
 - Stays keep their embedding description locally; shared hosts and policies are referenced documents. `availabilitySource: "unknown"` is not verified availability; sample date ranges and sample records are synthetic and non-authoritative.

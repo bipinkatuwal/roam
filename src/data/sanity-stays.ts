@@ -44,6 +44,50 @@ export type Stay = {
   isSampleData: boolean;
 };
 
+export type StayDetailsPhoto = {
+  url: string;
+  alt: string;
+  caption?: string;
+  credit?: string;
+};
+
+export type StayDetailsHost = {
+  name: string;
+  portraitUrl?: string;
+  portraitAlt?: string;
+  bio?: string;
+  languages: string[];
+  responseTime?: string;
+};
+
+export type StayPolicyCategory =
+  | "cancellation"
+  | "checkInOut"
+  | "houseRules"
+  | "pets"
+  | "feesPayments"
+  | "safety"
+  | "other";
+
+export type StayDetailsPolicy = {
+  id: string;
+  title: string;
+  category: StayPolicyCategory;
+  exactText: string;
+  sourceNote?: string;
+  isSampleData: boolean;
+};
+
+export type StayDetails = Omit<Stay, "imageUrl" | "imageAlt"> & {
+  currency: string;
+  bedrooms: number;
+  beds: number;
+  bathrooms: number;
+  photos: StayDetailsPhoto[];
+  host: StayDetailsHost | null;
+  policies: StayDetailsPolicy[];
+};
+
 export type SearchConstraints = {
   maxRate?: number;
   guests?: number;
@@ -67,6 +111,11 @@ export type StayQueryInput = {
 type StayQueryPlan = {
   groq: string;
   params: Record<string, string | number | string[]>;
+};
+
+type StayDetailsQueryPlan = {
+  groq: string;
+  params: Record<string, string>;
 };
 
 const projectId =
@@ -366,6 +415,44 @@ export function buildStayQuery(
   };
 }
 
+export function buildStayDetailsQuery(
+  id: string,
+  includeSampleData: boolean,
+): StayDetailsQueryPlan {
+  const where = [
+    '_type == "stay"',
+    "_id == $id",
+    'listingStatus == "active"',
+    includeSampleData ? "isSampleData == true" : "isSampleData != true",
+  ];
+
+  return {
+    groq: `*[${where.join(" && ")}][0] {
+      _id,
+      title,
+      "location": location { city, region },
+      "category": stayType,
+      "nightlyPrice": nightlyRate,
+      currency,
+      "guests": guestCapacity,
+      bedrooms,
+      beds,
+      bathrooms,
+      "rating": averageRating,
+      reviewCount,
+      amenities,
+      petPolicy,
+      "imageUrl": photos[0].url,
+      "imageAlt": photos[0].alt,
+      "photos": photos[]{ url, alt, caption, credit },
+      "host": host->{ name, portraitUrl, portraitAlt, bio, languages, responseTime },
+      "policies": policies[]->{ _id, title, category, exactText, sourceNote, isSampleData },
+      "isSampleData": isSampleData
+    }`,
+    params: { id },
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -376,6 +463,17 @@ function requiredString(
   documentId: string,
 ): string {
   if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`Sanity stay ${documentId} has an invalid ${fieldName}.`);
+  }
+  return value;
+}
+
+function requiredNumber(
+  value: unknown,
+  fieldName: string,
+  documentId: string,
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(`Sanity stay ${documentId} has an invalid ${fieldName}.`);
   }
   return value;
@@ -478,14 +576,162 @@ function mapStay(value: unknown): Stay {
   };
 }
 
-export async function fetchSanityStays(
-  input: StayQueryInput,
+function optionalString(
+  value: unknown,
+  fieldName: string,
+  documentId: string,
+): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new Error(`Sanity stay ${documentId} has an invalid ${fieldName}.`);
+  }
+  return value.trim().length > 0 ? value : undefined;
+}
+
+function mapStayDetails(value: unknown): StayDetails {
+  if (!isRecord(value)) {
+    throw new Error("Sanity returned a stay with an invalid details shape.");
+  }
+
+  const stay = mapStay(value);
+  const currency = requiredString(value.currency, "currency", stay.id);
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    throw new Error(`Sanity stay ${stay.id} has an invalid currency.`);
+  }
+  const bedrooms = requiredNumber(value.bedrooms, "bedrooms", stay.id);
+  const beds = requiredNumber(value.beds, "beds", stay.id);
+  const bathrooms = requiredNumber(value.bathrooms, "bathrooms", stay.id);
+  if (bedrooms < 0 || !Number.isInteger(bedrooms)) {
+    throw new Error(`Sanity stay ${stay.id} has an invalid bedroom count.`);
+  }
+  if (beds < 1 || !Number.isInteger(beds)) {
+    throw new Error(`Sanity stay ${stay.id} has an invalid bed count.`);
+  }
+  if (bathrooms < 0) {
+    throw new Error(`Sanity stay ${stay.id} has an invalid bathroom count.`);
+  }
+
+  if (value.photos !== undefined && !Array.isArray(value.photos)) {
+    throw new Error(`Sanity stay ${stay.id} has invalid photos.`);
+  }
+  const photos = (value.photos ?? []).map(
+    (photo: unknown, index: number): StayDetailsPhoto => {
+      if (!isRecord(photo)) {
+        throw new Error(`Sanity stay ${stay.id} has an invalid photo at ${index}.`);
+      }
+      return {
+        url: requiredString(photo.url, `photos[${index}].url`, stay.id),
+        alt: requiredString(photo.alt, `photos[${index}].alt`, stay.id),
+        caption: optionalString(
+          photo.caption,
+          `photos[${index}].caption`,
+          stay.id,
+        ),
+        credit: optionalString(
+          photo.credit,
+          `photos[${index}].credit`,
+          stay.id,
+        ),
+      };
+    },
+  );
+
+  let host: StayDetailsHost | null = null;
+  if (value.host !== undefined && value.host !== null) {
+    if (!isRecord(value.host)) {
+      throw new Error(`Sanity stay ${stay.id} has an invalid host reference.`);
+    }
+    const hostValue = value.host;
+    if (hostValue.languages !== undefined && !Array.isArray(hostValue.languages)) {
+      throw new Error(`Sanity stay ${stay.id} has invalid host languages.`);
+    }
+    host = {
+      name: requiredString(hostValue.name, "host.name", stay.id),
+      portraitUrl: optionalString(
+        hostValue.portraitUrl,
+        "host.portraitUrl",
+        stay.id,
+      ),
+      portraitAlt: optionalString(
+        hostValue.portraitAlt,
+        "host.portraitAlt",
+        stay.id,
+      ),
+      bio: optionalString(hostValue.bio, "host.bio", stay.id),
+      languages: (hostValue.languages ?? []).map(
+        (language: unknown, index: number) =>
+          requiredString(language, `host.languages[${index}]`, stay.id),
+      ),
+      responseTime: optionalString(
+        hostValue.responseTime,
+        "host.responseTime",
+        stay.id,
+      ),
+    };
+  }
+
+  if (value.policies !== undefined && !Array.isArray(value.policies)) {
+    throw new Error(`Sanity stay ${stay.id} has invalid policy references.`);
+  }
+  const policies = (value.policies ?? []).map(
+    (policy: unknown, index: number): StayDetailsPolicy => {
+      if (!isRecord(policy)) {
+        throw new Error(
+          `Sanity stay ${stay.id} has an unresolved policy reference at ${index}.`,
+        );
+      }
+      const category = policy.category;
+      if (
+        category !== "cancellation" &&
+        category !== "checkInOut" &&
+        category !== "houseRules" &&
+        category !== "pets" &&
+        category !== "feesPayments" &&
+        category !== "safety" &&
+        category !== "other"
+      ) {
+        throw new Error(`Sanity stay ${stay.id} has an unsupported policy category.`);
+      }
+      return {
+        id: requiredString(policy._id, `policies[${index}]._id`, stay.id),
+        title: requiredString(policy.title, `policies[${index}].title`, stay.id),
+        category,
+        exactText: requiredString(
+          policy.exactText,
+          `policies[${index}].exactText`,
+          stay.id,
+        ),
+        sourceNote: optionalString(
+          policy.sourceNote,
+          `policies[${index}].sourceNote`,
+          stay.id,
+        ),
+        isSampleData: policy.isSampleData === true,
+      };
+    },
+  );
+
+  const { imageUrl: _imageUrl, imageAlt: _imageAlt, ...stayFields } = stay;
+  return {
+    ...stayFields,
+    currency,
+    bedrooms,
+    beds,
+    bathrooms,
+    photos,
+    host,
+    policies,
+  };
+}
+
+async function fetchSanityResult(
+  groq: string,
+  params: Record<string, string | number | string[]>,
   signal: AbortSignal,
-): Promise<Stay[]> {
-  const plan = buildStayQuery(input, __DEV__);
-  const searchParams = new URLSearchParams({ query: plan.groq });
+): Promise<unknown> {
+  const searchParams = new URLSearchParams({ query: groq });
   searchParams.set("perspective", "published");
-  for (const [name, value] of Object.entries(plan.params)) {
+  for (const [name, value] of Object.entries(params)) {
     searchParams.set(`$${name}`, JSON.stringify(value));
   }
 
@@ -499,9 +745,31 @@ export async function fetchSanityStays(
   }
 
   const payload: unknown = await response.json();
-  if (!isRecord(payload) || !Array.isArray(payload.result)) {
+  if (!isRecord(payload) || !("result" in payload)) {
+    throw new Error("Sanity returned an invalid stay query response.");
+  }
+  return payload.result;
+}
+
+export async function fetchSanityStays(
+  input: StayQueryInput,
+  signal: AbortSignal,
+): Promise<Stay[]> {
+  const plan = buildStayQuery(input, __DEV__);
+  const result = await fetchSanityResult(plan.groq, plan.params, signal);
+  if (!Array.isArray(result)) {
     throw new Error("Sanity returned an invalid stay query response.");
   }
 
-  return payload.result.map(mapStay);
+  return result.map(mapStay);
+}
+
+export async function fetchSanityStayDetails(
+  id: string,
+  signal: AbortSignal,
+): Promise<StayDetails | null> {
+  const plan = buildStayDetailsQuery(id, __DEV__);
+  const result = await fetchSanityResult(plan.groq, plan.params, signal);
+  if (result === null) return null;
+  return mapStayDetails(result);
 }
