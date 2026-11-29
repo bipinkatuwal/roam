@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { ThemedText } from "@/components/themed-text";
-import { colors, fontFamilies, radius, spacing } from "@/theme";
+import { colors, radius, spacing, type as typography } from "@/theme";
 
 type TopicSample = {
   question: string;
@@ -85,14 +85,15 @@ function AnswerCard({
     <View
       style={{
         alignSelf: "flex-start",
-        width: "92%",
+        width: "100%",
+        maxWidth: 560,
         gap: spacing.md,
         padding: spacing.lg,
         borderWidth: 1,
-        borderColor: colors.borderGray,
+        borderColor: colors.propertyPolicySurface,
         borderRadius: radius.lg,
         borderCurve: "continuous",
-        backgroundColor: colors.surfaceWhite,
+        backgroundColor: colors.propertyPolicySurface,
       }}
     >
       <ThemedText variant="button" selectable>
@@ -109,7 +110,10 @@ function AnswerCard({
           borderTopColor: colors.borderGray,
         }}
       >
-        <ThemedText variant="caption" tone="secondary">
+        <ThemedText
+          variant="caption"
+          style={{ color: colors.propertyPolicyAccent }}
+        >
           SOURCE
         </ThemedText>
         <ThemedText variant="caption" tone="secondary" selectable>
@@ -164,7 +168,7 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceGray }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaceWhite }}>
       <StatusBar style="dark" />
       <View
         style={{
@@ -174,6 +178,8 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
           paddingHorizontal: spacing.xl,
           paddingTop: insets.top + spacing.md,
           paddingBottom: spacing.md,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderGray,
           backgroundColor: colors.surfaceWhite,
         }}
       >
@@ -186,6 +192,7 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
             alignItems: "center",
             justifyContent: "center",
             borderRadius: radius.full,
+            backgroundColor: colors.surfaceGray,
           }}
         >
           <SymbolView
@@ -225,7 +232,7 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
               gap: spacing.xs,
               padding: spacing.md,
               borderRadius: radius.md,
-              backgroundColor: colors.propertyPolicySurface,
+              backgroundColor: colors.surfaceGray,
             }}
           >
             <ThemedText
@@ -291,7 +298,7 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
                 borderWidth: 1,
                 borderColor: colors.borderGray,
                 borderRadius: radius.full,
-                backgroundColor: colors.surfaceWhite,
+                backgroundColor: colors.surfaceGray,
               }}
             >
               <ThemedText variant="caption">{sample.question}</ThemedText>
@@ -344,11 +351,10 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
               onSubmitEditing={() => sendQuestion(draft)}
               returnKeyType="send"
               style={{
+                ...typography.body,
                 minHeight: 48,
                 flex: 1,
                 paddingVertical: spacing.sm,
-                fontFamily: fontFamilies.regular,
-                fontSize: 16,
                 color: colors.textPrimary,
               }}
             />
@@ -374,7 +380,9 @@ export function StayQuestionChat({ stayId }: { stayId: string }) {
                 android: "arrow_upward",
                 web: "arrow_upward",
               }}
-              tintColor={colors.textPrimary}
+              tintColor={
+                draft.trim() ? colors.textPrimary : colors.textTertiary
+              }
               size={20}
             />
           </PressableScale>

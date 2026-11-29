@@ -819,11 +819,15 @@ export function PropertyDetailsScreen({ id }: { id: string }) {
         onDismiss={() => setActiveSheet(null)}
         snapPoints={["half", "full"]}
         contentPadding={0}
+        containerColor={colors.surfaceWhite}
+        shouldDismissOnBackPress
+        shouldDismissOnClickOutside
       >
         <RNHostView>
           <ScrollView
             nestedScrollEnabled
-            contentInsetAdjustmentBehavior="automatic"
+            contentInsetAdjustmentBehavior="never"
+            showsVerticalScrollIndicator={false}
             style={{ flex: 1 }}
             contentContainerStyle={{
               gap: spacing.lg,
