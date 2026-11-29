@@ -670,6 +670,19 @@ export function PropertyDetailsScreen({ id }: { id: string }) {
 
           <View style={{ gap: spacing.md }}>
             <PolicyCard
+              title="Ask about this stay"
+              description="Ask a question about this listing"
+              accessibilityLabel="Ask a question about this stay"
+              icon={{
+                ios: "bubble.left.and.bubble.right.fill",
+                android: "forum",
+                web: "forum",
+              }}
+              onPress={() =>
+                router.push({ pathname: "/stay/[id]/ask", params: { id } })
+              }
+            />
+            <PolicyCard
               title="Ask about policies"
               description="Review the policies attached to this stay"
               accessibilityLabel="View this stay's policies"

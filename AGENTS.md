@@ -27,6 +27,7 @@ npx eas-cli@latest <cmd>    # EAS builds, submits, and updates (use instead of b
 - Routes live in `src/app/`: every file is a screen and `_layout.tsx` files define navigators. API routes are `src/app/api/*+api.ts`. Keep components, hooks, and utils outside `src/app/`.
 - Signed-in navigation uses NativeTabs at `/home`, `/search`, `/trips`, and `/account` (Profile); `/` remains onboarding.
 - Protected stay details live at `/stay/[id]` above the tabs, use live Sanity references for hosts and policies, and display policy text verbatim with its source note. The detail CTA is informational and does not book.
+- The protected `/stay/[id]/ask` chat is a local-only prototype; its sample answers are labeled demo-only and are not verified stay facts. The details page's policy sheets remain the source for exact policy text.
 - `ios/` and `android/` are generated. Never create or edit them by hand; configure native behavior in `app.json` and config plugins.
 - For `@expo/ui` BottomSheet content, avoid a full-screen `Host` around the sheet; bridge React Native sheet content with `RNHostView` so scrolling and controls stay interactive.
 - Expo Go only includes its bundled native modules. After adding a library with native code, switch to a development build (`npx expo run:ios`).
